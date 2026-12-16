@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080d1d">
+  <title>Starfall — Cosmic Drift</title>
+  <style>
+    :root{color-scheme:dark;--ink:#f4f5ff;--muted:#969bb8;--cyan:#66f5e4;--pink:#ff6db3;--panel:rgba(15,22,47,.78)}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -18%,#263565 0%,#10172e 43%,#080d1d 78%);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:24px;overflow-x:hidden}
+    .game{width:min(100%,960px)}.top{display:flex;justify-content:space-between;align-items:end;margin:0 auto 18px;max-width:780px}.eyebrow{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--cyan);font-weight:800}.title{font-size:clamp(28px,5vw,46px);letter-spacing:-.055em;margin:5px 0 0}.tag{color:var(--muted);font-size:13px;margin:0 0 5px}.back{color:#b8c3e7;text-decoration:none;font-size:13px;border:1px solid #8997c444;border-radius:999px;padding:9px 13px;transition:color .15s,border-color .15s}.back:hover{color:var(--cyan);border-color:#66f5e488}
+    .frame{position:relative;border:1px solid rgba(177,196,255,.18);border-radius:22px;overflow:hidden;background:#080e20;box-shadow:0 28px 90px #0008,0 0 55px #556bff13;isolation:isolate}.hud{position:absolute;inset:18px 20px auto;z-index:2;display:flex;justify-content:space-between;pointer-events:none}.stat{background:rgba(9,14,31,.64);border:1px solid #b4c8ff25;border-radius:12px;padding:9px 14px;backdrop-filter:blur(10px)}.label{font-size:9px;color:#9ca5c6;letter-spacing:.16em;text-transform:uppercase}.value{font-size:20px;font-weight:800;letter-spacing:.02em;margin-top:2px}.best{ text-align:right}canvas{display:block;width:100%;height:min(66vh,590px);min-height:390px;touch-action:none}.overlay{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:linear-gradient(#080d1d42,#080d1d99);text-align:center;padding:22px;transition:opacity .25s}.overlay.hidden{opacity:0;pointer-events:none}.card{max-width:420px}.card .symbol{font-size:44px;filter:drop-shadow(0 0 18px #68f5e488)}h2{font-size:clamp(26px,5vw,40px);letter-spacing:-.04em;margin:8px 0}.copy{color:#b0b7d2;line-height:1.65;margin:0 auto 20px;font-size:14px}.btn{border:0;border-radius:999px;padding:13px 23px;font-weight:850;color:#07151a;background:linear-gradient(110deg,#74f7dc,#a5ffc5);cursor:pointer;box-shadow:0 8px 28px #62f5d633;transition:transform .15s,filter .15s}.btn:hover{transform:translateY(-2px);filter:brightness(1.08)}.help{max-width:780px;margin:14px auto 0;display:flex;justify-content:space-between;color:#8f97b4;font-size:12px}.key{border:1px solid #65709377;border-radius:5px;padding:2px 6px;color:#cbd1e8;font-size:10px}.mobile{display:none;gap:12px;justify-content:center;margin-top:12px}.mobile button{width:76px;height:48px;border-radius:14px;border:1px solid #8997c444;background:#171e39;color:var(--cyan);font-size:22px;touch-action:none}
+    @media(max-width:600px){body{padding:14px}.top{align-items:start}.tag{display:none}.frame{border-radius:16px}canvas{height:62vh;min-height:360px}.hud{inset:12px}.stat{padding:7px 10px}.value{font-size:17px}.help{font-size:11px}.mobile{display:flex}}
+  </style>
+</head>
+<body>
+  <main class="game">
+    <header class="top"><div><div class="eyebrow">✦ Arcade / 01</div><h1 class="title">Starfall</h1></div><a class="back" href="fromscratch.html">← Back to fromscratch</a></header>
+    <section class="frame" aria-label="Starfall game">
+      <div class="hud"><div class="stat"><div class="label">Distance</div><div class="value"><span id="score">0000</span><small style="font-size:11px;color:#9ca5c6"> m</small></div></div><div class="stat best"><div class="label">Personal best</div><div class="value" id="best">0000</div></div></div>
+      <canvas id="space" aria-label="Game field. Move with arrow keys or A and D to avoid asteroids."></canvas>
+      <div class="overlay" id="overlay"><div class="card"><div class="symbol">✦</div><h2 id="headline">Find your orbit.</h2><p class="copy" id="copy">Steer through the asteroid field and see how far you can drift. Move with <span class="key">←</span> <span class="key">→</span> or <span class="key">A</span> <span class="key">D</span>.</p><button class="btn" id="start">Launch run&nbsp; ↗</button></div></div>
+    </section>
+    <div class="help"><span>← → <span style="opacity:.65">or</span> A D <span style="opacity:.65">to steer</span></span><span>SPACE <span style="opacity:.65">to pause</span></span></div>
+    <div class="mobile"><button id="left" aria-label="Steer left">←</button><button id="right" aria-label="Steer right">→</button></div>
+  </main>
+  <script>
+  (()=>{
+    const canvas=document.querySelector('#space'),ctx=canvas.getContext('2d'),overlay=document.querySelector('#overlay'),startBtn=document.querySelector('#start'),scoreEl=document.querySelector('#score'),bestEl=document.querySelector('#best');
+    let w=0,h=0,dpr=1,playing=false,paused=false,score=0,best=Number(localStorage.getItem('starfall-best')||0),ship,rocks=[],stars=[],keys={};let last=0,spawn=0,speed=180;
+    bestEl.textContent=String(best).padStart(4,'0');
+    function resize(){const r=canvas.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);w=r.width;h=r.height;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);stars=Array.from({length:85},()=>({x:Math.random()*w,y:Math.random()*h,z:.3+Math.random()*.8}))}
+    addEventListener('resize',resize);resize();
+    function reset(){score=0;speed=180;spawn=0;rocks=[];ship={x:w/2,y:h*.78,r:12};scoreEl.textContent='0000';last=performance.now();playing=true;paused=false;overlay.classList.add('hidden');requestAnimationFrame(loop)}
+    function end(){playing=false;if(score>best){best=score;localStorage.setItem('starfall-best',best);bestEl.textContent=String(best).padStart(4,'0')}document.querySelector('#headline').textContent='Run complete';document.querySelector('#copy').textContent=`You drifted ${score} meters through the stars. Ready to try again?`;startBtn.textContent='Fly again  ↗';overlay.classList.remove('hidden')}
+    function rock(){const r=13+Math.random()*20;rocks.push({x:r+Math.random()*(w-r*2),y:-r,r,rot:Math.random()*6,spin:(Math.random()-.5)*2, sides:7+Math.floor(Math.random()*4),v:speed*(.75+Math.random()*.65)})}
+    function draw(dt){ctx.clearRect(0,0,w,h);const bg=ctx.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#111a39');bg.addColorStop(1,'#080e20');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+      for(const s of stars){s.y+=s.z*speed*dt*.15;if(s.y>h){s.y=0;s.x=Math.random()*w}ctx.fillStyle=`rgba(190,213,255,${s.z*.65})`;ctx.fillRect(s.x,s.y,s.z*1.7,s.z*1.7)}
+      rocks.forEach(a=>{ctx.save();ctx.translate(a.x,a.y);ctx.rotate(a.rot);ctx.beginPath();for(let i=0;i<a.sides;i++){const ang=i/a.sides*Math.PI*2,rr=a.r*(.78+Math.sin(i*13+a.r)*.22);ctx.lineTo(Math.cos(ang)*rr,Math.sin(ang)*rr)}ctx.closePath();ctx.fillStyle='#303958';ctx.strokeStyle='#7986b5';ctx.lineWidth=1.4;ctx.fill();ctx.stroke();ctx.restore()});
+      if(ship){ctx.save();ctx.translate(ship.x,ship.y);ctx.shadowColor='#69f6e2';ctx.shadowBlur=20;ctx.fillStyle='#8cfff0';ctx.beginPath();ctx.moveTo(0,-17);ctx.lineTo(12,13);ctx.lineTo(0,8);ctx.lineTo(-12,13);ctx.closePath();ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#e5fffb';ctx.beginPath();ctx.arc(0,-3,3,0,Math.PI*2);ctx.fill();ctx.restore()}
+    }
+    function loop(now){if(!playing)return;const dt=Math.min((now-last)/1000,.04);last=now;if(!paused){score+=dt*12;speed=180+score*1.2;scoreEl.textContent=String(Math.floor(score)).padStart(4,'0');let dir=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);ship.x=Math.max(16,Math.min(w-16,ship.x+dir*330*dt));spawn-=dt;if(spawn<=0){rock();spawn=Math.max(.28,1.05-score/240)}rocks.forEach(a=>{a.y+=a.v*dt;a.rot+=a.spin*dt});rocks=rocks.filter(a=>a.y<h+a.r);if(rocks.some(a=>Math.hypot(a.x-ship.x,a.y-ship.y)<a.r+8)){draw(dt);end();return}}draw(dt);requestAnimationFrame(loop)}
+    startBtn.addEventListener('click',reset);addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.code==='Space'&&playing){paused=!paused;return}keys[e.key]=true});addEventListener('keyup',e=>keys[e.key]=false);
+    function bind(btn,key){const el=document.querySelector(btn);el.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true;el.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(t=>el.addEventListener(t,()=>keys[key]=false))}bind('#left','ArrowLeft');bind('#right','ArrowRight');
+  })();
+  </script>
+</body>
+</html>
